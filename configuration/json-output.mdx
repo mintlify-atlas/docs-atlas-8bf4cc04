@@ -1,0 +1,117 @@
+---
+title: "Use quien JSON output in scripts, pipelines, and CI"
+description: "quien outputs structured JSON for every subcommand, making it easy to integrate domain and IP lookup data into scripts, pipelines, and automation."
+---
+
+quien is built for scripting. Every subcommand outputs JSON, so you can pipe results into `jq`, store them in files, or pass them to other tools without parsing unstructured text. There are two ways to get JSON output depending on what you need.
+
+## Two ways to get JSON
+
+**Use `--json` for WHOIS/RDAP and IP lookups:**
+
+```bash
+quien --json example.com
+quien --json 8.8.8.8
+```
+
+**Use subcommands for specific lookups — they always output JSON:**
+
+```bash
+quien dns example.com
+quien mail example.com
+quien tls example.com
+quien http example.com
+quien stack example.com
+quien seo example.com
+quien all example.com
+```
+
+<Note>
+  When stdout is not a terminal (for example, inside a pipe or script), quien automatically falls back to plain text for the root command. Use `--json` or a subcommand to get structured JSON output in non-interactive contexts.
+</Note>
+
+## Piping output with jq
+
+<CodeGroup>
+
+```bash WHOIS registrar
+quien --json example.com | jq '.registrar'
+```
+
+```bash DNS A records
+quien dns example.com | jq '.A'
+```
+
+```bash SPF record
+quien mail example.com | jq '.SPF'
+```
+
+```bash SEO indexability
+quien all example.com | jq '.seo.indexability'
+```
+
+</CodeGroup>
+
+## quien all — everything in one request
+
+`quien all` runs every lookup in parallel and returns a single JSON object with all results. Use it when you need a complete picture of a domain without running multiple commands.
+
+```bash
+quien all example.com
+```
+
+The output follows this structure:
+
+```json
+{
+  "whois": { ... },
+  "dns": { ... },
+  "mail": { ... },
+  "tls": { ... },
+  "http": { ... },
+  "stack": { ... },
+  "seo": { ... }
+}
+```
+
+Each key maps to the same data structure returned by the corresponding subcommand. Keys are omitted if the lookup fails or returns no data.
+
+<Tip>
+  Use `quien all` in CI workflows or monitoring scripts where you want a single snapshot of a domain's full configuration without making multiple network calls.
+</Tip>
+
+## Subcommand examples
+
+<CodeGroup>
+
+```bash DNS records
+quien dns example.com
+# Returns A, AAAA, CNAME, MX, NS, TXT, SOA, DNSSEC records
+```
+
+```bash Mail configuration
+quien mail example.com
+# Returns MX, SPF, DMARC, DKIM, and BIMI records
+```
+
+```bash TLS certificate
+quien tls example.com
+# Returns certificate subject, issuer, expiry, SANs
+```
+
+```bash HTTP headers
+quien http example.com
+# Returns status code, headers, redirect chain, server info
+```
+
+```bash Tech stack
+quien stack example.com
+# Returns detected CMS, frameworks, JS/CSS libraries, plugins
+```
+
+```bash SEO analysis
+quien seo example.com
+# Returns indexability, on-page signals, structured data, perf hints, CWV
+```
+
+</CodeGroup>

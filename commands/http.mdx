@@ -1,0 +1,90 @@
+---
+title: "quien http: fetch HTTP headers and follow redirects"
+description: "Send a HEAD request to a domain, follow redirects, and return the final status code, response headers, redirect chain, and TLS details as JSON."
+---
+
+`quien http` sends a HEAD request to `https://<domain>`, follows up to 10 redirects, and returns the full set of response headers from the final destination along with the complete redirect chain. If HTTPS fails, it automatically retries over HTTP. The output is structured JSON printed to stdout.
+
+## Usage
+
+```bash
+quien http <domain>
+```
+
+## Example
+
+```bash
+quien http example.com
+```
+
+```json
+{
+  "FinalURL": "https://www.example.com/",
+  "StatusCode": 200,
+  "StatusText": "200 OK",
+  "Redirects": [
+    "https://example.com",
+    "https://www.example.com/"
+  ],
+  "Headers": [
+    { "Name": "Server", "Value": "ECS (dcb/7FA3)" },
+    { "Name": "Content-Type", "Value": "text/html; charset=UTF-8" },
+    { "Name": "Cache-Control", "Value": "max-age=604800" },
+    { "Name": "Strict-Transport-Security", "Value": "max-age=31536000" }
+  ],
+  "ServerSoftware": "ECS (dcb/7FA3)",
+  "TLSVersion": "TLS 1.3",
+  "TLSCipher": "TLS_AES_256_GCM_SHA384"
+}
+```
+
+## How headers are ordered
+
+Headers are returned in a prioritized order rather than alphabetically. The following headers appear first when present:
+
+`Server`, `Content-Type`, `X-Powered-By`, `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-XSS-Protection`, `Cache-Control`, `CF-Ray`, `X-Cache`, `Via`
+
+All remaining headers follow in alphabetical order.
+
+## JSON output fields
+
+<ResponseField name="FinalURL" type="string">
+  The URL of the final response after all redirects have been followed.
+</ResponseField>
+
+<ResponseField name="StatusCode" type="number">
+  HTTP status code of the final response.
+</ResponseField>
+
+<ResponseField name="StatusText" type="string">
+  Full status line, for example `200 OK` or `301 Moved Permanently`.
+</ResponseField>
+
+<ResponseField name="Redirects" type="string[]">
+  Ordered list of all URLs visited, starting with the initial request URL and ending at the final destination.
+</ResponseField>
+
+<ResponseField name="Headers" type="object[]">
+  Response headers from the final destination in prioritized order.
+
+  <Expandable title="Header object">
+    <ResponseField name="Name" type="string">Header name as received from the server.</ResponseField>
+    <ResponseField name="Value" type="string">Header value.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="ServerSoftware" type="string">
+  Value of the `Server` response header, if present.
+</ResponseField>
+
+<ResponseField name="TLSVersion" type="string">
+  TLS protocol version negotiated for the final connection, for example `TLS 1.3`. Empty for plain HTTP connections.
+</ResponseField>
+
+<ResponseField name="TLSCipher" type="string">
+  TLS cipher suite name, for example `TLS_AES_256_GCM_SHA384`. Empty for plain HTTP connections.
+</ResponseField>
+
+<Info>
+  `quien http` uses a HEAD request to avoid downloading the response body. Some servers respond differently to HEAD than to GET; use `quien stack` or `quien seo` when you need the page body analyzed.
+</Info>

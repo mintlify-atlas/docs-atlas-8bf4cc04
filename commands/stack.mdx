@@ -1,0 +1,108 @@
+---
+title: "quien stack: detect CMS, JS libs, CDN, and hosting"
+description: "Fetch a domain's home page and detect its CMS, plugins, CDN, hosting provider, JavaScript libraries, CSS frameworks, and external services as JSON."
+---
+
+`quien stack` fetches the domain's home page over HTTPS (falling back to HTTP), reads up to 512 KB of the response body, and runs a set of heuristics across both the HTML and the response headers to identify the technologies in use. Results are returned as indented JSON to stdout.
+
+## Usage
+
+```bash
+quien stack <domain>
+```
+
+## Example
+
+```bash
+quien stack example.com
+```
+
+```json
+{
+  "CMS": "WordPress 6.4",
+  "Plugins": ["Elementor", "WooCommerce", "Yoast SEO", "WP Rocket"],
+  "PoweredBy": "PHP/8.2",
+  "Server": "nginx",
+  "CDN": "Cloudflare",
+  "Hosting": "Kinsta",
+  "JSLibs": ["jQuery", "React"],
+  "CSSLibs": ["Tailwind CSS"],
+  "ExternalSvc": [
+    { "Domain": "googleapis.com", "Type": "script" },
+    { "Domain": "fonts.gstatic.com", "Type": "stylesheet" }
+  ]
+}
+```
+
+## What is detected
+
+<AccordionGroup>
+  <Accordion title="CMS">
+    Detected from HTML signatures and response headers. Supported CMS platforms include WordPress (with version), Shopify, Squarespace, Wix, Ghost (with version), Drupal, Joomla, Hugo, Craft CMS, Magento, PrestaShop, Typo3, and Webflow.
+  </Accordion>
+  <Accordion title="WordPress plugins">
+    When WordPress is detected, quien scans for path-based and HTML attribute patterns for 35 common plugins, including Elementor, WooCommerce, Yoast SEO, WP Rocket, Divi, Beaver Builder, ACF, Contact Form 7, Jetpack, and more.
+  </Accordion>
+  <Accordion title="CDN">
+    Detected from response headers: Cloudflare (`CF-Ray`), Fastly (`X-Fastly-Request-Id`), Amazon CloudFront (`X-Amz-Cf-Id`), Vercel (`X-Vercel-Id`), and Netlify (`Server` header).
+  </Accordion>
+  <Accordion title="Hosting provider">
+    Detected from response headers: WP Engine (`X-Powered-By`), Kinsta (`X-Kinsta-Cache`), Pantheon (`X-Pantheon-Styx-Hostname`), GitHub Pages (`X-Github-Request-Id`), Fly.io (`Fly-Request-Id`), and Vercel.
+  </Accordion>
+  <Accordion title="JavaScript libraries">
+    Detected from script src attributes and inline HTML markers. Includes Alpine.js, Angular, Astro, Backbone.js, D3.js, Ember.js, Gatsby, GSAP, htmx, jQuery, Lit, Livewire, Next.js, Nuxt, Preact, React, Remix, Solid.js, Stimulus, Svelte, SvelteKit, Three.js, Turbo, and Vue.js.
+  </Accordion>
+  <Accordion title="CSS libraries">
+    Detects Bootstrap, Bulma, and Foundation from stylesheet URLs. Tailwind CSS is inferred from a heuristic count of five or more utility class patterns in the HTML.
+  </Accordion>
+  <Accordion title="External services">
+    Unique registrable domains from all external `<script src>` and `<link href>` attributes. Same-domain resources are excluded. Each entry includes the domain and the resource type (`script` or `stylesheet`), sorted alphabetically.
+  </Accordion>
+</AccordionGroup>
+
+## JSON output fields
+
+<ResponseField name="CMS" type="string">
+  Detected CMS name, optionally with version (for example `WordPress 6.4`). Empty string when no CMS is detected.
+</ResponseField>
+
+<ResponseField name="Plugins" type="string[]">
+  CMS plugins or extensions detected. Populated for WordPress sites; empty for other platforms.
+</ResponseField>
+
+<ResponseField name="PoweredBy" type="string">
+  Raw value of the `X-Powered-By` response header, if present.
+</ResponseField>
+
+<ResponseField name="Server" type="string">
+  Raw value of the `Server` response header, if present.
+</ResponseField>
+
+<ResponseField name="CDN" type="string">
+  Detected CDN provider. Empty string when none is identified.
+</ResponseField>
+
+<ResponseField name="Hosting" type="string">
+  Detected hosting provider. Empty string when none is identified.
+</ResponseField>
+
+<ResponseField name="JSLibs" type="string[]">
+  JavaScript libraries detected in the page HTML, sorted alphabetically.
+</ResponseField>
+
+<ResponseField name="CSSLibs" type="string[]">
+  CSS libraries detected in the page HTML, sorted alphabetically.
+</ResponseField>
+
+<ResponseField name="ExternalSvc" type="object[]">
+  External domains loaded by the page via script or stylesheet references, sorted alphabetically.
+
+  <Expandable title="ExternalService object">
+    <ResponseField name="Domain" type="string">Registrable domain of the external resource.</ResponseField>
+    <ResponseField name="Type" type="string">Resource type: `script` or `stylesheet`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Tip>
+  When you run `quien all <domain>`, the page fetch is shared between `stack` and `seo` to avoid fetching the page twice.
+</Tip>

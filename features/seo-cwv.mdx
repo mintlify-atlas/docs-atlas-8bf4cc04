@@ -1,0 +1,293 @@
+---
+title: 'SEO analysis: indexability, on-page, and Core Web Vitals'
+description: 'quien audits indexability, on-page signals, social metadata, and performance hints from live HTML, and fetches real-user Core Web Vitals via the CrUX API.'
+---
+
+quien fetches a domain's homepage over HTTPS and analyses the response body and HTTP headers for SEO signals. The analysis covers four areas: indexability (whether search engines can crawl and index the page), on-page signals (titles, headings, images, language), social and structured data (Open Graph, Twitter Cards, JSON-LD), and performance hints (compression, caching, resource loading patterns). If you set a CrUX API key, quien also retrieves real-user Core Web Vitals field data from Google's Chrome User Experience Report.
+
+## Usage
+
+```bash
+quien seo example.com
+```
+
+## Analysis areas
+
+<AccordionGroup>
+  <Accordion title="Indexability checks">
+    quien fetches `/robots.txt` and scans the page's HTML and HTTP headers for indexability signals.
+
+    | Signal | Source | What quien checks |
+    |---|---|---|
+    | `robots_txt` | HTTP GET `/robots.txt` | `found`, `not found`, or `unreachable` |
+    | `robots_meta` | `<meta name="robots">` tag | Full `content` attribute value |
+    | `x_robots_tag` | `X-Robots-Tag` response header | Full header value |
+    | `canonical` | `<link rel="canonical">` tag | Canonical URL |
+    | `indexable` | Combined | `false` when `noindex` appears in robots meta or `X-Robots-Tag` |
+    | `sitemap_found` | robots.txt `Sitemap:` line or HEAD `/sitemap.xml` | Boolean presence |
+    | `sitemap_url` | As above | Full sitemap URL |
+  </Accordion>
+
+  <Accordion title="On-page signals">
+    quien extracts key on-page elements from the parsed HTML.
+
+    | Field | What is captured |
+    |---|---|
+    | `title` | Text content of `<title>`, HTML-unescaped |
+    | `title_length` | Character count of the title |
+    | `meta_description` | `content` of `<meta name="description">` |
+    | `description_length` | Character count of the description |
+    | `h1` | Text of the first `<h1>` (tags stripped, HTML-unescaped) |
+    | `h1_count` | Total number of `<h1>` elements on the page |
+    | `img_count` | Total `<img>` elements |
+    | `img_no_alt` | Images missing a non-empty `alt` attribute |
+    | `lang` | `lang` attribute value from `<html>` |
+  </Accordion>
+
+  <Accordion title="Social and structured data">
+    quien scans `<meta property="og:*">` tags, Twitter Card meta tags, and `<script type="application/ld+json">` blocks.
+
+    **Open Graph**
+    - `og:title`
+    - `og:description`
+    - `og:image`
+    - `og:type`
+
+    **Twitter Card**
+    - `twitter:card`
+    - `twitter:site`
+
+    **JSON-LD**
+
+    quien extracts all `@type` values from JSON-LD blocks on the page. Common types include `WebSite`, `Organization`, `Article`, `Product`, and `BreadcrumbList`.
+  </Accordion>
+
+  <Accordion title="Performance hints">
+    quien issues a separate HEAD request with `Accept-Encoding: gzip, deflate, br, zstd` to check whether the server actually serves compressed responses (Go's HTTP client transparently decompresses, so the GET response alone is not enough). All other hints come from the HTML body and response headers.
+
+    | Field | What is measured |
+    |---|---|
+    | `compressed` | `true` when the server returns a `Content-Encoding` header |
+    | `encoding` | Compression algorithm reported (`gzip`, `br`, `zstd`, etc.) |
+    | `cache_control` | Full `Cache-Control` header value |
+    | `preload_count` | `<link rel="preload">` elements |
+    | `preconnect_count` | `<link rel="preconnect">` elements |
+    | `lazy_images` | `<img loading="lazy">` elements |
+    | `inline_scripts` | `<script>` blocks with inline content |
+    | `external_scripts` | `<script src="...">` references |
+    | `inline_styles` | `<style>` blocks |
+    | `external_styles` | `<link rel="stylesheet">` references |
+    | `doc_size_bytes` | Raw HTML body size up to 512 KB |
+  </Accordion>
+</AccordionGroup>
+
+## Core Web Vitals
+
+quien integrates with the [Chrome UX Report API](https://developer.chrome.com/docs/crux) to fetch real-user performance data collected by Chrome.
+
+### Setup
+
+Set your CrUX API key before running quien:
+
+```bash
+export QUIEN_CRUX_API_KEY=your-api-key
+```
+
+<Tip>
+  Get a free API key from the [Google Cloud Console](https://console.cloud.google.com/). Enable the **Chrome UX Report API**, create an API key, and restrict it to that API only.
+</Tip>
+
+When the key is set, quien queries both the current origin and the post-redirect origin and uses the first that has data in the CrUX database.
+
+### Metrics
+
+| Metric | Field | Good threshold | Poor threshold |
+|---|---|---|---|
+| Largest Contentful Paint | `lcp` | ≤ 2500 ms | > 4000 ms |
+| Interaction to Next Paint | `inp` | ≤ 200 ms | > 500 ms |
+| Cumulative Layout Shift | `cls` | ≤ 0.1 | > 0.25 |
+| First Contentful Paint | `fcp` | ≤ 1800 ms | > 3000 ms |
+| Time to First Byte | `ttfb` | ≤ 800 ms | > 1800 ms |
+
+Each metric includes the p75 value, a percentage breakdown across the good / needs-improvement / poor buckets, and a `rating` string based on Google's published thresholds.
+
+### Trend sparkline
+
+quien also queries the CrUX History API to retrieve 8–25 weeks of weekly p75 values for LCP, INP, and CLS. The `cwv_trend` object contains the period end dates and the corresponding p75 series for sparkline rendering in the TUI.
+
+<Note>
+  Not every domain has CrUX data. A site must receive enough real Chrome traffic to be included in the Chrome User Experience Report. Domains without data will have `cwv` and `cwv_trend` absent from the output even when the API key is set.
+</Note>
+
+## JSON output
+
+```json
+{
+  "indexability": {
+    "robots_txt": "found",
+    "robots_meta": "index, follow",
+    "x_robots_tag": "",
+    "canonical": "https://example.com/",
+    "indexable": true,
+    "sitemap_found": true,
+    "sitemap_url": "https://example.com/sitemap.xml"
+  },
+  "on_page": {
+    "title": "Example Domain",
+    "title_length": 14,
+    "meta_description": "This domain is for illustrative examples.",
+    "description_length": 42,
+    "h1": "Example Domain",
+    "h1_count": 1,
+    "img_count": 0,
+    "img_no_alt": 0,
+    "lang": "en"
+  },
+  "social": {
+    "og_title": "Example Domain",
+    "og_description": "This domain is for illustrative examples.",
+    "og_image": "https://example.com/og.png",
+    "og_type": "website",
+    "twitter_card": "summary_large_image",
+    "schema_types": ["WebSite", "Organization"]
+  },
+  "perf_hints": {
+    "compressed": true,
+    "encoding": "gzip",
+    "cache_control": "max-age=86400",
+    "preload_count": 2,
+    "preconnect_count": 1,
+    "lazy_images": 4,
+    "inline_scripts": 0,
+    "external_scripts": 3,
+    "inline_styles": 0,
+    "external_styles": 1,
+    "doc_size_bytes": 12340
+  },
+  "cwv": {
+    "scope": "origin",
+    "lcp": { "p75": 2100, "good_pct": 72.4, "needs_improvement_pct": 18.3, "poor_pct": 9.3, "rating": "good" },
+    "inp": { "p75": 140, "good_pct": 91.0, "needs_improvement_pct": 6.5, "poor_pct": 2.5, "rating": "good" },
+    "cls": { "p75": 0.05, "good_pct": 94.2, "needs_improvement_pct": 4.1, "poor_pct": 1.7, "rating": "good" },
+    "fcp": { "p75": 1500, "good_pct": 80.1, "needs_improvement_pct": 13.2, "poor_pct": 6.7, "rating": "good" },
+    "ttfb": { "p75": 620, "good_pct": 85.3, "needs_improvement_pct": 10.4, "poor_pct": 4.3, "rating": "good" }
+  },
+  "cwv_trend": {
+    "periods": ["2024-10-27", "2024-11-03"],
+    "lcp_p75": [2200, 2100],
+    "inp_p75": [155, 140],
+    "cls_p75": [0.06, 0.05]
+  }
+}
+```
+
+### Response fields
+
+<ResponseField name="indexability" type="object">
+  Crawlability and discoverability signals.
+
+  <Expandable title="indexability properties">
+    <ResponseField name="robots_txt" type="string">
+      `found`, `not found`, or `unreachable`.
+    </ResponseField>
+    <ResponseField name="robots_meta" type="string">
+      Content of the `<meta name="robots">` tag, if present.
+    </ResponseField>
+    <ResponseField name="x_robots_tag" type="string">
+      Value of the `X-Robots-Tag` HTTP response header, if present.
+    </ResponseField>
+    <ResponseField name="canonical" type="string">
+      Canonical URL from `<link rel="canonical">`, if present.
+    </ResponseField>
+    <ResponseField name="indexable" type="boolean">
+      `false` when `noindex` appears in the robots meta tag or `X-Robots-Tag` header.
+    </ResponseField>
+    <ResponseField name="sitemap_found" type="boolean">
+      `true` when a sitemap URL was found in `robots.txt` or at `/sitemap.xml`.
+    </ResponseField>
+    <ResponseField name="sitemap_url" type="string">
+      The discovered sitemap URL, if any.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="on_page" type="object">
+  On-page HTML signals.
+
+  <Expandable title="on_page properties">
+    <ResponseField name="title" type="string">Title tag text.</ResponseField>
+    <ResponseField name="title_length" type="number">Character count of the title.</ResponseField>
+    <ResponseField name="meta_description" type="string">Meta description content.</ResponseField>
+    <ResponseField name="description_length" type="number">Character count of the description.</ResponseField>
+    <ResponseField name="h1" type="string">Text of the first H1 element.</ResponseField>
+    <ResponseField name="h1_count" type="number">Total number of H1 elements.</ResponseField>
+    <ResponseField name="img_count" type="number">Total image elements.</ResponseField>
+    <ResponseField name="img_no_alt" type="number">Images missing a non-empty alt attribute.</ResponseField>
+    <ResponseField name="lang" type="string">Value of the `lang` attribute on `<html>`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="social" type="object">
+  Open Graph, Twitter Card, and JSON-LD structured data signals.
+
+  <Expandable title="social properties">
+    <ResponseField name="og_title" type="string">`og:title` meta property value.</ResponseField>
+    <ResponseField name="og_description" type="string">`og:description` meta property value.</ResponseField>
+    <ResponseField name="og_image" type="string">`og:image` meta property value.</ResponseField>
+    <ResponseField name="og_type" type="string">`og:type` meta property value.</ResponseField>
+    <ResponseField name="twitter_card" type="string">`twitter:card` meta name value.</ResponseField>
+    <ResponseField name="twitter_site" type="string">`twitter:site` meta name value.</ResponseField>
+    <ResponseField name="schema_types" type="string[]">All `@type` values extracted from JSON-LD blocks.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="perf_hints" type="object">
+  Performance-related signals from HTTP headers and HTML structure.
+
+  <Expandable title="perf_hints properties">
+    <ResponseField name="compressed" type="boolean">`true` when the server returns a `Content-Encoding` header.</ResponseField>
+    <ResponseField name="encoding" type="string">Compression algorithm in use (e.g. `gzip`, `br`).</ResponseField>
+    <ResponseField name="cache_control" type="string">Full `Cache-Control` header value.</ResponseField>
+    <ResponseField name="preload_count" type="number">Number of `<link rel="preload">` elements.</ResponseField>
+    <ResponseField name="preconnect_count" type="number">Number of `<link rel="preconnect">` elements.</ResponseField>
+    <ResponseField name="lazy_images" type="number">Images with `loading="lazy"`.</ResponseField>
+    <ResponseField name="inline_scripts" type="number">Inline `<script>` blocks.</ResponseField>
+    <ResponseField name="external_scripts" type="number">External `<script src>` references.</ResponseField>
+    <ResponseField name="inline_styles" type="number">Inline `<style>` blocks.</ResponseField>
+    <ResponseField name="external_styles" type="number">External `<link rel="stylesheet">` references.</ResponseField>
+    <ResponseField name="doc_size_bytes" type="number">Raw HTML body size in bytes (capped at 512 KB).</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="cwv" type="object">
+  Core Web Vitals field data from the CrUX API. Omitted when `QUIEN_CRUX_API_KEY` is not set or no CrUX data exists for the domain.
+
+  <Expandable title="cwv properties">
+    <ResponseField name="scope" type="string">Always `origin` for quien's current queries.</ResponseField>
+    <ResponseField name="lcp" type="object">Largest Contentful Paint metric bucket.</ResponseField>
+    <ResponseField name="inp" type="object">Interaction to Next Paint metric bucket.</ResponseField>
+    <ResponseField name="cls" type="object">Cumulative Layout Shift metric bucket.</ResponseField>
+    <ResponseField name="fcp" type="object">First Contentful Paint metric bucket.</ResponseField>
+    <ResponseField name="ttfb" type="object">Time to First Byte metric bucket.</ResponseField>
+  </Expandable>
+
+  Each metric bucket contains:
+  <Expandable title="metric bucket properties">
+    <ResponseField name="p75" type="number">75th percentile value (milliseconds for time metrics, unitless for CLS).</ResponseField>
+    <ResponseField name="good_pct" type="number">Percentage of page loads in the "good" bucket.</ResponseField>
+    <ResponseField name="needs_improvement_pct" type="number">Percentage in the "needs improvement" bucket.</ResponseField>
+    <ResponseField name="poor_pct" type="number">Percentage in the "poor" bucket.</ResponseField>
+    <ResponseField name="rating" type="string">`good`, `needs-improvement`, or `poor` based on the p75 value.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="cwv_trend" type="object">
+  Weekly CrUX history for sparkline rendering. Omitted when no history data is available.
+
+  <Expandable title="cwv_trend properties">
+    <ResponseField name="periods" type="string[]">End dates of each weekly collection period in `YYYY-MM-DD` format.</ResponseField>
+    <ResponseField name="lcp_p75" type="number[]">Weekly p75 LCP values in milliseconds.</ResponseField>
+    <ResponseField name="inp_p75" type="number[]">Weekly p75 INP values in milliseconds.</ResponseField>
+    <ResponseField name="cls_p75" type="number[]">Weekly p75 CLS values (unitless).</ResponseField>
+  </Expandable>
+</ResponseField>

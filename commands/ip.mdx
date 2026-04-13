@@ -1,0 +1,158 @@
+---
+title: "Look up an IP address with quien: RDAP, BGP, PeeringDB"
+description: "Look up an IP address via RDAP to get network range, organization, abuse contact, ASN, BGP prefix, reverse DNS hostnames, and PeeringDB data as JSON."
+---
+
+Pass an IPv4 or IPv6 address directly to `quien` to look it up. The root command detects whether the argument is an IP address and routes accordingly. Use `--json` to get structured JSON output, or omit it to open the interactive TUI. When stdout is not a terminal, plain text is rendered automatically.
+
+## Usage
+
+```bash
+# Interactive TUI (when stdout is a terminal)
+quien 8.8.8.8
+
+# JSON output
+quien --json 8.8.8.8
+```
+
+<Note>
+  IP lookups are handled by the root command, not a separate subcommand. There is no `quien ip` — pass the IP address directly as the argument.
+</Note>
+
+## Example
+
+```bash
+quien --json 8.8.8.8
+```
+
+```json
+{
+  "IP": "8.8.8.8",
+  "Name": "GOGL",
+  "Handle": "NET-8-8-8-0-1",
+  "Network": "8.8.8.0/24",
+  "Type": "DIRECT ALLOCATION",
+  "Country": "US",
+  "StartAddr": "8.8.8.0",
+  "EndAddr": "8.8.8.255",
+  "ASN": [
+    { "Handle": "AS15169", "Name": "GOOGLE", "ASN": 15169 }
+  ],
+  "BGP": {
+    "Prefix": "8.8.8.0/24",
+    "OriginASN": 15169
+  },
+  "BGPStatus": "",
+  "PeeringDB": {
+    "Name": "Google LLC",
+    "Website": "https://peering.google.com/",
+    "Notes": "..."
+  },
+  "PeeringDBStatus": "Enriched via RDAP ASN",
+  "Org": "Google LLC",
+  "Abuse": "network-abuse@google.com",
+  "Hostnames": ["dns.google"]
+}
+```
+
+## How it works
+
+<Steps>
+  <Step title="RDAP bootstrap">
+    quien fetches the IANA RDAP bootstrap registry to find the authoritative RDAP server for the IP's prefix. IPv4 and IPv6 bootstrap registries are cached in memory for the lifetime of the process.
+  </Step>
+  <Step title="RDAP lookup">
+    The authoritative RDAP server is queried for the IP address. The response includes the network range, type, country, organization, abuse contact, and any associated ASNs.
+  </Step>
+  <Step title="Concurrent enrichment">
+    Three enrichment lookups run in parallel:
+    - **Reverse DNS** — `net.LookupAddr` for hostnames associated with the IP
+    - **PeeringDB** — network details fetched by ASN if one is present in the RDAP response
+    - **BGP fallback** — when RDAP returns no ASN, a BGP route lookup supplies the origin ASN, which is then used for the PeeringDB query
+  </Step>
+</Steps>
+
+## Domain vs. IP mode
+
+When you pass a domain name, `quien` runs WHOIS/RDAP domain lookup with the TUI showing tabs for WHOIS, DNS, mail, TLS, HTTP, stack, and SEO. When you pass an IP address, a separate IP-specific lookup path runs and the TUI shows only the IP network information.
+
+## JSON output fields
+
+<ResponseField name="IP" type="string">
+  The IP address that was looked up.
+</ResponseField>
+
+<ResponseField name="Name" type="string">
+  Network name from the RDAP record.
+</ResponseField>
+
+<ResponseField name="Handle" type="string">
+  RDAP handle for the network object.
+</ResponseField>
+
+<ResponseField name="Network" type="string">
+  CIDR prefix for the network block (for example `8.8.8.0/24`). Falls back to a `StartAddr - EndAddr` range string when no CIDR is available.
+</ResponseField>
+
+<ResponseField name="Type" type="string">
+  Network type as reported by RDAP (for example `DIRECT ALLOCATION`).
+</ResponseField>
+
+<ResponseField name="Country" type="string">
+  ISO 3166-1 alpha-2 country code for the network registration.
+</ResponseField>
+
+<ResponseField name="StartAddr" type="string">
+  First IP address in the allocated range.
+</ResponseField>
+
+<ResponseField name="EndAddr" type="string">
+  Last IP address in the allocated range.
+</ResponseField>
+
+<ResponseField name="ASN" type="object[]">
+  Autonomous system numbers associated with the network in the RDAP response.
+
+  <Expandable title="ASN object">
+    <ResponseField name="Handle" type="string">ASN handle string (for example `AS15169`).</ResponseField>
+    <ResponseField name="Name" type="string">ASN name.</ResponseField>
+    <ResponseField name="ASN" type="number">Autonomous system number.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="BGP" type="object | null">
+  BGP route information. Populated when the RDAP response contains no ASN and a BGP fallback lookup succeeds.
+
+  <Expandable title="BGP object">
+    <ResponseField name="Prefix" type="string">BGP announced prefix.</ResponseField>
+    <ResponseField name="OriginASN" type="number">Origin ASN from the BGP route.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="BGPStatus" type="string">
+  Status message for the BGP lookup. Empty when RDAP provided the ASN directly.
+</ResponseField>
+
+<ResponseField name="PeeringDB" type="object | null">
+  PeeringDB network record for the ASN. `null` when no ASN is available or the lookup fails.
+</ResponseField>
+
+<ResponseField name="PeeringDBStatus" type="string">
+  Status of the PeeringDB lookup, for example `Enriched via RDAP ASN` or `Lookup failed`.
+</ResponseField>
+
+<ResponseField name="Org" type="string">
+  Organization name extracted from the RDAP registrant or administrative entity.
+</ResponseField>
+
+<ResponseField name="Abuse" type="string">
+  Abuse contact email address from the RDAP record.
+</ResponseField>
+
+<ResponseField name="Hostnames" type="string[]">
+  Hostnames returned by reverse DNS lookup (`PTR` records) for the IP address.
+</ResponseField>
+
+<Tip>
+  Use `quien all <IP>` to run the full IP lookup and get all available fields in a single JSON document, including the WHOIS/RDAP data.
+</Tip>

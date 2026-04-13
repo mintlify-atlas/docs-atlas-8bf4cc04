@@ -1,0 +1,69 @@
+---
+title: "Install quien on macOS, Linux, and Windows via Homebrew"
+description: "Install the quien CLI via Homebrew, the Ubuntu/Debian apt repository, or go install. Builds are available for amd64 and arm64 on all platforms."
+---
+
+quien is distributed as a single static binary with no runtime dependencies. You can install it through Homebrew on macOS or Linux, through the apt repository on Ubuntu and Debian, or directly with `go install`. Pre-built binaries are available for macOS (Intel and Apple Silicon), Linux (amd64 and arm64), and Windows (amd64 and arm64).
+
+## Install methods
+
+<CodeGroup>
+
+```bash Homebrew
+brew tap retlehs/tap
+brew install retlehs/tap/quien
+```
+
+```bash Ubuntu / Debian
+curl -fsSL https://apt.quien.dev/install.sh | sudo sh
+```
+
+```bash Go install
+go install github.com/retlehs/quien@latest
+```
+
+</CodeGroup>
+
+<Note>
+  `go install` requires Go 1.25.1 or later. Run `go version` to check. Download Go from [go.dev/dl](https://go.dev/dl/).
+</Note>
+
+## Supported platforms
+
+| Platform | amd64 | arm64 |
+| -------- | ----- | ----- |
+| macOS    | Yes   | Yes (Apple Silicon) |
+| Linux    | Yes   | Yes   |
+| Windows  | Yes   | Yes   |
+
+Homebrew handles platform detection automatically. The apt repository installs the correct architecture on Ubuntu and Debian. If you install via `go install`, Go compiles a native binary for your current platform.
+
+## Verify the installation
+
+After installing, confirm quien is available:
+
+```bash
+quien --version
+```
+
+You should see output like `quien version 1.2.3 (commit abc1234, built 2025-01-01)`.
+
+## Optional: replace whois
+
+If you want `quien` to act as your default WHOIS tool, add an alias to your shell configuration file (`~/.zshrc`, `~/.bashrc`, or equivalent):
+
+```bash
+alias whois=quien
+```
+
+Reload your shell or run `source ~/.zshrc` (or the equivalent for your shell) to apply the change.
+
+## Try without installing
+
+You can try quien over SSH before committing to an installation:
+
+```bash
+ssh quien.sh
+```
+
+This opens an interactive session where you can run lookups without installing anything locally.

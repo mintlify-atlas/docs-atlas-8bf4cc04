@@ -1,0 +1,200 @@
+---
+title: 'IP lookup: RDAP network info, ASN, BGP, and PeeringDB'
+description: 'quien resolves IP addresses via RDAP, enriches results with BGP route state and PeeringDB network data, and performs reverse DNS lookups concurrently.'
+---
+
+quien treats an IP address argument the same way it treats a domain: it runs all available lookups in parallel and assembles a structured result. The primary source is RDAP via the IANA IP bootstrap registry, which routes queries to the correct regional internet registry (ARIN, RIPE, APNIC, LACNIC, or AFRINIC) for any IPv4 or IPv6 address. Reverse DNS, BGP route state, and PeeringDB network context are fetched concurrently to avoid serial latency.
+
+## Usage
+
+```bash
+quien 8.8.8.8
+```
+
+For JSON output:
+
+```bash
+quien --json 8.8.8.8
+```
+
+## Lookup flow
+
+<Steps>
+  <Step title="IANA IP bootstrap">
+    quien fetches IANA's `ipv4.json` or `ipv6.json` bootstrap file (cached in memory after the first call) and performs a longest-prefix match to find the authoritative RDAP server for the address. It then queries that server at `/ip/<address>` to retrieve the network block, organization, and any ASN (autnum) records associated with the address.
+  </Step>
+  <Step title="Concurrent enrichment">
+    Once the RDAP response is parsed, quien launches concurrent goroutines for the remaining lookups using `sync.WaitGroup`. All enrichment runs in parallel:
+
+    - **Reverse DNS** — `net.LookupAddr` for PTR hostnames
+    - **PeeringDB** (when RDAP returned an ASN) — network and peering policy details
+    - **BGP fallback + PeeringDB** (when RDAP lacks ASN data) — origin ASN and prefix from RIPE Stat, then PeeringDB
+  </Step>
+  <Step title="BGP fallback">
+    When the RDAP response contains no `autnums` entries, quien queries the [RIPE Stat BGP state API](https://stat.ripe.net/data/bgp-state/data.json) to determine the origin ASN and announced prefix for the address. The BGP-derived ASN is then used for the PeeringDB lookup.
+  </Step>
+  <Step title="PeeringDB enrichment">
+    quien queries PeeringDB's REST API at `/api/net?asn=<asn>` to retrieve the network operator's name, peering policy, traffic profile, and IX and facility counts. PeeringDB data is best-effort: if the ASN is not listed, the lookup is skipped silently.
+  </Step>
+</Steps>
+
+## JSON output
+
+```bash
+quien --json 8.8.8.8
+```
+
+```json
+{
+  "IP": "8.8.8.8",
+  "Name": "GOGL",
+  "Handle": "NET-8-8-8-0-2",
+  "Network": "8.8.8.0/24",
+  "Type": "ALLOCATION",
+  "Country": "US",
+  "StartAddr": "8.8.8.0",
+  "EndAddr": "8.8.8.255",
+  "Org": "Google LLC",
+  "Abuse": "network-abuse@google.com",
+  "ASN": [
+    { "Handle": "AS15169", "Name": "GOOGLE", "ASN": 15169 }
+  ],
+  "BGP": null,
+  "BGPStatus": "",
+  "PeeringDB": {
+    "ASN": 15169,
+    "Name": "GOOGLE",
+    "NameLong": "Google LLC",
+    "Website": "https://peering.google.com/",
+    "PolicyGeneral": "Open",
+    "PolicyRatio": "",
+    "PolicyLocs": "Not Required",
+    "Traffic": "100-200Gbps",
+    "IXCount": 32,
+    "FacilityCount": 18
+  },
+  "PeeringDBStatus": "Enriched via RDAP ASN",
+  "Hostnames": ["dns.google"]
+}
+```
+
+When RDAP does not return ASN data, the `BGP` field contains the fallback route information:
+
+```json
+{
+  "BGP": {
+    "Resource": "203.0.113.1",
+    "Prefix": "203.0.113.0/24",
+    "OriginASN": 64496,
+    "SourceID": "rrc00"
+  },
+  "BGPStatus": "",
+  "PeeringDBStatus": "Enriched via BGP ASN"
+}
+```
+
+## Response fields
+
+<ResponseField name="IP" type="string" required>
+  The queried IP address.
+</ResponseField>
+
+<ResponseField name="Name" type="string">
+  Network block name as reported by RDAP (e.g. `GOGL`).
+</ResponseField>
+
+<ResponseField name="Handle" type="string">
+  RDAP handle for the IP network object (e.g. `NET-8-8-8-0-2`).
+</ResponseField>
+
+<ResponseField name="Network" type="string">
+  CIDR notation for the network block (e.g. `8.8.8.0/24`). Falls back to `startAddress - endAddress` when the RDAP response does not include a CIDR prefix.
+</ResponseField>
+
+<ResponseField name="Type" type="string">
+  Network type as reported by RDAP, e.g. `ALLOCATION` or `ASSIGNMENT`.
+</ResponseField>
+
+<ResponseField name="Country" type="string">
+  ISO 3166-1 alpha-2 country code for the network block.
+</ResponseField>
+
+<ResponseField name="StartAddr" type="string">
+  First address in the network block.
+</ResponseField>
+
+<ResponseField name="EndAddr" type="string">
+  Last address in the network block.
+</ResponseField>
+
+<ResponseField name="Org" type="string">
+  Organization name extracted from the RDAP `registrant` or `administrative` entity.
+</ResponseField>
+
+<ResponseField name="Abuse" type="string">
+  Abuse contact email extracted from the RDAP `abuse` entity, including nested abuse contacts within registrant entities.
+</ResponseField>
+
+<ResponseField name="ASN" type="object[]">
+  ASN records linked to the network in the RDAP response, or a single BGP-derived ASN entry when RDAP contained none.
+
+  <Expandable title="ASN properties">
+    <ResponseField name="Handle" type="string">
+      Autnum handle (e.g. `AS15169`).
+    </ResponseField>
+    <ResponseField name="Name" type="string">
+      Autnum name (e.g. `GOOGLE`).
+    </ResponseField>
+    <ResponseField name="ASN" type="number">
+      Autonomous system number.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="BGP" type="object">
+  BGP route state from the RIPE Stat API. Populated only when RDAP returned no ASN data and the BGP fallback succeeded. `null` when RDAP provided ASN information.
+
+  <Expandable title="BGP properties">
+    <ResponseField name="Resource" type="string">
+      The queried IP as echoed by the BGP state API.
+    </ResponseField>
+    <ResponseField name="Prefix" type="string">
+      Most-specific announced prefix containing the address.
+    </ResponseField>
+    <ResponseField name="OriginASN" type="number">
+      Origin autonomous system number from the BGP table.
+    </ResponseField>
+    <ResponseField name="SourceID" type="string">
+      RIPE RIS route collector that provided the BGP state (e.g. `rrc00`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="BGPStatus" type="string">
+  Human-readable status for the BGP lookup, e.g. `Lookup failed`. Empty string on success or when BGP was not attempted.
+</ResponseField>
+
+<ResponseField name="PeeringDB" type="object">
+  PeeringDB network record for the origin ASN. `null` when no PeeringDB record exists for the ASN.
+
+  <Expandable title="PeeringDB properties">
+    <ResponseField name="ASN" type="number">Autonomous system number.</ResponseField>
+    <ResponseField name="Name" type="string">Short network name (e.g. `GOOGLE`).</ResponseField>
+    <ResponseField name="NameLong" type="string">Full organization name (e.g. `Google LLC`).</ResponseField>
+    <ResponseField name="Website" type="string">Network operator's website URL.</ResponseField>
+    <ResponseField name="PolicyGeneral" type="string">General peering policy: `Open`, `Selective`, `Restrictive`, or `No`.</ResponseField>
+    <ResponseField name="PolicyRatio" type="string">Traffic ratio policy, if set.</ResponseField>
+    <ResponseField name="PolicyLocs" type="string">Peering location requirements (e.g. `Not Required`, `Required`).</ResponseField>
+    <ResponseField name="Traffic" type="string">Self-reported traffic volume band (e.g. `100-200Gbps`).</ResponseField>
+    <ResponseField name="IXCount" type="number">Number of internet exchange points where this network is present.</ResponseField>
+    <ResponseField name="FacilityCount" type="number">Number of colocation facilities where this network is present.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="PeeringDBStatus" type="string">
+  Describes how PeeringDB data was obtained: `Enriched via RDAP ASN`, `Enriched via BGP ASN`, `No ASN available`, or `Lookup failed`.
+</ResponseField>
+
+<ResponseField name="Hostnames" type="string[]">
+  PTR records returned by reverse DNS lookup (`net.LookupAddr`), trailing dots stripped. Empty when no PTR records exist.
+</ResponseField>

@@ -1,0 +1,90 @@
+---
+title: "quien tls: inspect SSL/TLS certificates and expiry"
+description: "Perform a TLS handshake against port 443 and return the certificate's subject, issuer, SANs, serial, key usage, and expiry details as JSON."
+---
+
+`quien tls` opens a TLS connection to port 443 on the domain, reads the leaf certificate from the handshake, and returns the parsed details as JSON. It is useful for quickly checking certificate expiry, confirming SANs, and verifying the issuing CA without reaching for `openssl s_client`.
+
+## Usage
+
+```bash
+quien tls <domain>
+```
+
+## Example
+
+```bash
+quien tls example.com
+```
+
+```json
+{
+  "Subject": "example.com",
+  "Issuer": "DigiCert Inc DigiCert TLS RSA SHA256 2020 CA1",
+  "NotBefore": "2023-01-15T00:00:00Z",
+  "NotAfter": "2024-02-15T23:59:59Z",
+  "SANs": [
+    "example.com",
+    "www.example.com"
+  ],
+  "Serial": "0a1b2c3d4e5f6a7b8c9d0e1f",
+  "SigAlgo": "SHA256-RSA",
+  "KeyUsage": ["Server Auth"],
+  "IsExpired": false,
+  "DaysLeft": 42
+}
+```
+
+## What is returned
+
+The command connects to `<domain>:443`, completes the TLS handshake, and reads the first certificate in the peer chain (the leaf certificate). The connection is closed immediately after the handshake.
+
+## JSON output fields
+
+<ResponseField name="Subject" type="string">
+  The certificate's subject common name (`CN`).
+</ResponseField>
+
+<ResponseField name="Issuer" type="string">
+  The issuing CA, combining the organization and common name from the issuer field. When both are present and different, they are joined with a space.
+</ResponseField>
+
+<ResponseField name="NotBefore" type="string">
+  Certificate validity start date in RFC 3339 format.
+</ResponseField>
+
+<ResponseField name="NotAfter" type="string">
+  Certificate expiry date in RFC 3339 format.
+</ResponseField>
+
+<ResponseField name="SANs" type="string[]">
+  Subject Alternative Names — the list of hostnames the certificate is valid for.
+</ResponseField>
+
+<ResponseField name="Serial" type="string">
+  Certificate serial number in hexadecimal.
+</ResponseField>
+
+<ResponseField name="SigAlgo" type="string">
+  Signature algorithm, for example `SHA256-RSA` or `ECDSA-SHA256`.
+</ResponseField>
+
+<ResponseField name="KeyUsage" type="string[]">
+  Extended key usage values. Common values are `Server Auth` and `Client Auth`.
+</ResponseField>
+
+<ResponseField name="IsExpired" type="boolean">
+  `true` if the current time is past `NotAfter`.
+</ResponseField>
+
+<ResponseField name="DaysLeft" type="number">
+  Days remaining until the certificate expires. Negative values indicate the certificate is already expired.
+</ResponseField>
+
+<Tip>
+  Use `quien tls` in a cron job or monitoring script by checking `DaysLeft` from the JSON output to get early warning of upcoming certificate expiry.
+</Tip>
+
+<Note>
+  `quien tls` inspects only the leaf certificate. Intermediate CA certificates in the chain are not included in the output.
+</Note>

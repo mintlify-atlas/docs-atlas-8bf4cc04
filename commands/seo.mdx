@@ -1,0 +1,197 @@
+---
+title: "quien seo: analyze indexability, on-page signals, and CWV"
+description: "Analyze a domain's indexability, on-page signals, social tags, performance hints, and real-user Core Web Vitals from the CrUX API in a single JSON output."
+---
+
+`quien seo` fetches the domain's home page, reads the response headers and up to 512 KB of HTML, and extracts a structured set of SEO signals across four categories: indexability, on-page, social, and performance. When the `QUIEN_CRUX_API_KEY` environment variable is set, it also fetches real-user Core Web Vitals from the Chrome UX Report API.
+
+## Usage
+
+```bash
+quien seo <domain>
+```
+
+## Example
+
+```bash
+quien seo example.com
+```
+
+```json
+{
+  "indexability": {
+    "robots_txt": "found",
+    "robots_meta": "index, follow",
+    "x_robots_tag": "",
+    "canonical": "https://example.com/",
+    "indexable": true,
+    "sitemap_found": true,
+    "sitemap_url": "https://example.com/sitemap.xml"
+  },
+  "on_page": {
+    "title": "Example Domain",
+    "title_length": 14,
+    "meta_description": "This domain is for use in illustrative examples.",
+    "description_length": 49,
+    "h1": "Example Domain",
+    "h1_count": 1,
+    "img_count": 0,
+    "img_no_alt": 0,
+    "lang": "en"
+  },
+  "social": {
+    "og_title": "Example Domain",
+    "og_description": "An example domain.",
+    "og_image": "https://example.com/og.png",
+    "og_type": "website",
+    "twitter_card": "summary_large_image",
+    "twitter_site": "@example",
+    "schema_types": ["WebSite", "Organization"]
+  },
+  "perf_hints": {
+    "compressed": true,
+    "encoding": "gzip",
+    "cache_control": "max-age=604800",
+    "preload_count": 2,
+    "preconnect_count": 1,
+    "lazy_images": 4,
+    "inline_scripts": 1,
+    "external_scripts": 6,
+    "inline_styles": 0,
+    "external_styles": 2,
+    "doc_size_bytes": 12480
+  },
+  "cwv": {
+    "lcp": { "p75": 1.8, "category": "good" },
+    "inp": { "p75": 80, "category": "good" },
+    "cls": { "p75": 0.02, "category": "good" },
+    "fcp": { "p75": 1.1, "category": "good" },
+    "ttfb": { "p75": 0.4, "category": "good" }
+  }
+}
+```
+
+## What is analyzed
+
+<AccordionGroup>
+  <Accordion title="Indexability">
+    Checks whether search engines can crawl and index the page. Includes:
+    - `robots.txt` — fetched from `<domain>/robots.txt`; reports `found`, `not found`, or `unreachable`
+    - Robots meta tag — the `content` of `<meta name="robots">` in the page HTML
+    - `X-Robots-Tag` — the value of the `X-Robots-Tag` response header
+    - Canonical URL — the `href` of `<link rel="canonical">`
+    - Indexable flag — `true` when neither the robots meta nor `X-Robots-Tag` contains `noindex`
+    - Sitemap — discovered from a `Sitemap:` directive in `robots.txt` or by probing `/sitemap.xml`
+  </Accordion>
+  <Accordion title="On-page signals">
+    Extracts key on-page SEO elements from the HTML:
+    - Page title and its character length
+    - Meta description and its character length
+    - First H1 text and total H1 count
+    - Total image count and count of images missing or having an empty `alt` attribute
+    - `lang` attribute from the `<html>` element
+  </Accordion>
+  <Accordion title="Social and structured data">
+    Parses Open Graph and Twitter Card meta tags, and extracts `@type` values from all JSON-LD `<script>` blocks:
+    - `og:title`, `og:description`, `og:image`, `og:type`
+    - `twitter:card`, `twitter:site`
+    - JSON-LD schema types (for example `WebSite`, `Organization`, `Product`)
+  </Accordion>
+  <Accordion title="Performance hints">
+    Collects lightweight performance signals without running JavaScript or a browser:
+    - Response compression (detected via a separate HEAD request with `Accept-Encoding`)
+    - `Cache-Control` header value
+    - Count of `<link rel="preload">` and `<link rel="preconnect">` tags
+    - Count of images using `loading="lazy"`
+    - Count of inline and external `<script>` tags
+    - Count of inline `<style>` blocks and external stylesheet links
+    - Document size in bytes (capped at 512 KB)
+  </Accordion>
+  <Accordion title="Core Web Vitals (CrUX)">
+    When `QUIEN_CRUX_API_KEY` is set, real-user field data is fetched from the Chrome UX Report API for the origin. The following metrics are returned at the 75th percentile with a Good / Needs Improvement / Poor category:
+    - LCP (Largest Contentful Paint)
+    - INP (Interaction to Next Paint)
+    - CLS (Cumulative Layout Shift)
+    - FCP (First Contentful Paint)
+    - TTFB (Time to First Byte)
+  </Accordion>
+</AccordionGroup>
+
+## Core Web Vitals setup
+
+```bash
+export QUIEN_CRUX_API_KEY=your_api_key_here
+quien seo example.com
+```
+
+<Info>
+  Get a free API key from the [Google Cloud Console](https://console.cloud.google.com/) with the Chrome UX Report API enabled. Without the key, the `cwv` field is omitted from the output.
+</Info>
+
+## JSON output fields
+
+<ResponseField name="indexability" type="object">
+  <Expandable title="Indexability fields">
+    <ResponseField name="robots_txt" type="string">`found`, `not found`, or `unreachable`.</ResponseField>
+    <ResponseField name="robots_meta" type="string">Content of the robots meta tag.</ResponseField>
+    <ResponseField name="x_robots_tag" type="string">Value of the `X-Robots-Tag` header.</ResponseField>
+    <ResponseField name="canonical" type="string">Canonical URL from `<link rel="canonical">`.</ResponseField>
+    <ResponseField name="indexable" type="boolean">`true` when no `noindex` directive is found.</ResponseField>
+    <ResponseField name="sitemap_found" type="boolean">`true` when a sitemap was discovered.</ResponseField>
+    <ResponseField name="sitemap_url" type="string">URL of the discovered sitemap.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="on_page" type="object">
+  <Expandable title="On-page fields">
+    <ResponseField name="title" type="string">Page title text.</ResponseField>
+    <ResponseField name="title_length" type="number">Character count of the title.</ResponseField>
+    <ResponseField name="meta_description" type="string">Meta description content.</ResponseField>
+    <ResponseField name="description_length" type="number">Character count of the meta description.</ResponseField>
+    <ResponseField name="h1" type="string">Text of the first H1 element (tags stripped).</ResponseField>
+    <ResponseField name="h1_count" type="number">Total number of H1 elements on the page.</ResponseField>
+    <ResponseField name="img_count" type="number">Total number of `<img>` elements.</ResponseField>
+    <ResponseField name="img_no_alt" type="number">Count of images with a missing or empty `alt` attribute.</ResponseField>
+    <ResponseField name="lang" type="string">Value of the `lang` attribute on `<html>`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="social" type="object">
+  <Expandable title="Social fields">
+    <ResponseField name="og_title" type="string">Open Graph title.</ResponseField>
+    <ResponseField name="og_description" type="string">Open Graph description.</ResponseField>
+    <ResponseField name="og_image" type="string">Open Graph image URL.</ResponseField>
+    <ResponseField name="og_type" type="string">Open Graph type (for example `website`).</ResponseField>
+    <ResponseField name="twitter_card" type="string">Twitter Card type (for example `summary_large_image`).</ResponseField>
+    <ResponseField name="twitter_site" type="string">Twitter site handle.</ResponseField>
+    <ResponseField name="schema_types" type="string[]">`@type` values from all JSON-LD blocks on the page.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="perf_hints" type="object">
+  <Expandable title="Performance hint fields">
+    <ResponseField name="compressed" type="boolean">`true` when the server returns a compressed response.</ResponseField>
+    <ResponseField name="encoding" type="string">Compression encoding used (for example `gzip`, `br`, `zstd`).</ResponseField>
+    <ResponseField name="cache_control" type="string">Value of the `Cache-Control` response header.</ResponseField>
+    <ResponseField name="preload_count" type="number">Number of `<link rel="preload">` hints.</ResponseField>
+    <ResponseField name="preconnect_count" type="number">Number of `<link rel="preconnect">` hints.</ResponseField>
+    <ResponseField name="lazy_images" type="number">Images using `loading="lazy"`.</ResponseField>
+    <ResponseField name="inline_scripts" type="number">Inline `<script>` blocks.</ResponseField>
+    <ResponseField name="external_scripts" type="number">External scripts loaded via `<script src>`.</ResponseField>
+    <ResponseField name="inline_styles" type="number">Inline `<style>` blocks.</ResponseField>
+    <ResponseField name="external_styles" type="number">External stylesheets loaded via `<link rel="stylesheet">`.</ResponseField>
+    <ResponseField name="doc_size_bytes" type="number">HTML document size in bytes (capped at 512 KB).</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="cwv" type="object | null">
+  Core Web Vitals field data from the CrUX API. Omitted when `QUIEN_CRUX_API_KEY` is not set or no CrUX data is available for the origin.
+
+  <Expandable title="CWV fields">
+    <ResponseField name="lcp" type="object">Largest Contentful Paint — p75 in seconds and category.</ResponseField>
+    <ResponseField name="inp" type="object">Interaction to Next Paint — p75 in milliseconds and category.</ResponseField>
+    <ResponseField name="cls" type="object">Cumulative Layout Shift — p75 score and category.</ResponseField>
+    <ResponseField name="fcp" type="object">First Contentful Paint — p75 in seconds and category.</ResponseField>
+    <ResponseField name="ttfb" type="object">Time to First Byte — p75 in seconds and category.</ResponseField>
+  </Expandable>
+</ResponseField>

@@ -1,0 +1,146 @@
+---
+title: "quien mail: audit MX, SPF, DMARC, DKIM, and BIMI records"
+description: "Retrieve MX, SPF, DMARC, DKIM across common selectors, and BIMI with VMC certificate validation for any domain as structured JSON."
+---
+
+`quien mail` audits the email authentication configuration of a domain in a single command. It fetches MX records, looks for SPF and DMARC policies in TXT records, probes a curated list of DKIM selectors, and resolves BIMI brand indicators including VMC certificate chain validation. Output is printed as indented JSON to stdout.
+
+## Usage
+
+```bash
+quien mail <domain>
+```
+
+## Example
+
+```bash
+quien mail example.com
+```
+
+```json
+{
+  "MX": [
+    { "Host": "aspmx.l.google.com", "Priority": 1 },
+    { "Host": "alt1.aspmx.l.google.com", "Priority": 5 }
+  ],
+  "SPF": "v=spf1 include:_spf.google.com ~all",
+  "DMARC": "v=DMARC1; p=reject; rua=mailto:dmarc@example.com",
+  "DKIM": [
+    {
+      "Selector": "google",
+      "Value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG..."
+    }
+  ],
+  "BIMI": {
+    "Raw": "v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/vmc.pem",
+    "LogoURL": "https://example.com/logo.svg",
+    "VMCURL": "https://example.com/vmc.pem",
+    "VMC": {
+      "Subject": "example.com",
+      "Issuer": "DigiCert Verified Mark CA",
+      "NotBefore": "2024-01-01T00:00:00Z",
+      "NotAfter": "2025-01-01T00:00:00Z",
+      "IsExpired": false,
+      "DaysLeft": 180,
+      "ChainValid": true,
+      "HasBIMIEKU": true
+    }
+  }
+}
+```
+
+## What is checked
+
+<Steps>
+  <Step title="MX records">
+    Mail exchanger records sorted by priority. Each entry includes the mail server `Host` and its `Priority` value.
+  </Step>
+  <Step title="SPF policy">
+    The TXT record starting with `v=spf1` found on the domain. Only the first matching record is returned.
+  </Step>
+  <Step title="DMARC policy">
+    The TXT record starting with `v=DMARC1` found at `_dmarc.<domain>`.
+  </Step>
+  <Step title="DKIM selectors">
+    Each of the 13 common selectors is probed at `<selector>._domainkey.<domain>`. Any that return a valid `v=DKIM1` TXT record are included in the `DKIM` array with the selector name and full record value.
+  </Step>
+  <Step title="BIMI and VMC">
+    The BIMI record at `default._bimi.<domain>` is parsed for a logo URL (`l=`) and a Verified Mark Certificate URL (`a=`). When a VMC URL is present, the certificate is fetched and validated.
+  </Step>
+</Steps>
+
+## DKIM selectors probed
+
+quien probes the following selectors automatically:
+
+| Selector | Provider |
+|---|---|
+| `default` | Generic |
+| `google` | Google Workspace |
+| `selector1` | Microsoft 365 |
+| `selector2` | Microsoft 365 |
+| `k1` | Mailchimp |
+| `mandrill` | Mandrill |
+| `s1` | Generic |
+| `s2` | Generic |
+| `mail` | Generic |
+| `dkim` | Generic |
+| `sm1` | Salesforce |
+| `sm2` | Salesforce |
+| `sig1` | HubSpot |
+
+## JSON output fields
+
+<ResponseField name="MX" type="object[]">
+  Mail exchanger records sorted by priority.
+
+  <Expandable title="MX object">
+    <ResponseField name="Host" type="string">Mail server hostname.</ResponseField>
+    <ResponseField name="Priority" type="number">Preference value; lower is higher priority.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="SPF" type="string">
+  The full SPF TXT record value, or an empty string if none exists.
+</ResponseField>
+
+<ResponseField name="DMARC" type="string">
+  The full DMARC TXT record value, or an empty string if none exists.
+</ResponseField>
+
+<ResponseField name="DKIM" type="object[]">
+  DKIM records found across all probed selectors.
+
+  <Expandable title="DKIM object">
+    <ResponseField name="Selector" type="string">The selector that returned a result.</ResponseField>
+    <ResponseField name="Value" type="string">The full DKIM TXT record value.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="BIMI" type="object | null">
+  BIMI brand indicator data. Omitted from JSON when no BIMI record is found.
+
+  <Expandable title="BIMI object">
+    <ResponseField name="Raw" type="string">The raw BIMI TXT record value.</ResponseField>
+    <ResponseField name="LogoURL" type="string">URL from the `l=` tag (SVG logo).</ResponseField>
+    <ResponseField name="VMCURL" type="string">URL from the `a=` tag (VMC certificate).</ResponseField>
+    <ResponseField name="VMC" type="object">
+      VMC certificate details. Present only when a VMC URL is found.
+
+      <Expandable title="VMC object">
+        <ResponseField name="Subject" type="string">Certificate subject common name.</ResponseField>
+        <ResponseField name="Issuer" type="string">Certificate issuer.</ResponseField>
+        <ResponseField name="NotBefore" type="string">Certificate validity start (RFC 3339).</ResponseField>
+        <ResponseField name="NotAfter" type="string">Certificate expiry date (RFC 3339).</ResponseField>
+        <ResponseField name="IsExpired" type="boolean">`true` if the certificate is past its `NotAfter` date.</ResponseField>
+        <ResponseField name="DaysLeft" type="number">Days remaining until expiry (negative if expired).</ResponseField>
+        <ResponseField name="ChainValid" type="boolean">`true` if the certificate chain validates successfully.</ResponseField>
+        <ResponseField name="HasBIMIEKU" type="boolean">`true` if the certificate includes the BIMI Extended Key Usage OID.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Info>
+  An empty `DKIM` array means none of the 13 probed selectors returned a valid record. The domain may use a custom selector not in the list.
+</Info>

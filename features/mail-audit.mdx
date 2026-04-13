@@ -1,0 +1,212 @@
+---
+title: 'Mail authentication audit: MX, SPF, DMARC, DKIM, BIMI'
+description: 'quien checks MX records, SPF sender policy, DMARC policy, active DKIM selectors, and BIMI logo assertions including VMC certificate chain validation.'
+---
+
+Email authentication is a layered system. SPF declares which servers may send mail for a domain. DMARC builds on SPF (and DKIM) to specify a policy for failing messages and a reporting address. DKIM signs outgoing messages with a private key, letting receivers verify authenticity via a public key published in DNS. BIMI ties a verified brand logo to authenticated mail and is backed by a Verified Mark Certificate (VMC). quien checks all four layers in a single pass, plus reverse-priority-sorted MX records, and validates VMC certificate chains where present.
+
+## Usage
+
+```bash
+quien mail example.com
+```
+
+## Record types
+
+<AccordionGroup>
+  <Accordion title="MX — mail server discovery">
+    quien queries `MX` records for the domain and sorts the results by priority (lowest value first, meaning highest preference). Each record includes the mail server hostname and its numeric priority.
+
+    ```json
+    "MX": [
+      { "Host": "aspmx.l.google.com", "Priority": 1 },
+      { "Host": "alt1.aspmx.l.google.com", "Priority": 5 }
+    ]
+    ```
+  </Accordion>
+
+  <Accordion title="SPF — sender policy">
+    SPF is published as a `TXT` record at the root of the domain. quien looks for a record whose value begins with `v=spf1` (case-insensitive) and returns it verbatim.
+
+    ```
+    v=spf1 include:_spf.google.com ~all
+    ```
+
+    A missing `SPF` field in the output means no `v=spf1` record was found.
+  </Accordion>
+
+  <Accordion title="DMARC — policy and reporting">
+    DMARC is published as a `TXT` record at `_dmarc.<domain>`. quien looks for a record starting with `v=DMARC1` and returns the full policy string.
+
+    ```
+    v=DMARC1; p=reject; rua=mailto:dmarc@example.com; pct=100
+    ```
+
+    Common policy values are `none` (monitoring only), `quarantine`, and `reject`.
+  </Accordion>
+
+  <Accordion title="DKIM — selector probing">
+    DKIM public keys live at `<selector>._domainkey.<domain>`. Because selectors are chosen by the sender, there is no standard way to enumerate them from DNS alone. quien probes 13 selectors commonly used by popular email providers and ESPs:
+
+    | Selector | Provider |
+    |---|---|
+    | `default` | Generic |
+    | `google` | Google Workspace |
+    | `selector1` | Microsoft 365 |
+    | `selector2` | Microsoft 365 |
+    | `k1` | Mailchimp |
+    | `mandrill` | Mandrill / Mailchimp Transactional |
+    | `s1` | Generic |
+    | `s2` | Generic |
+    | `mail` | Generic |
+    | `dkim` | Generic |
+    | `sm1` | Salesforce Marketing Cloud |
+    | `sm2` | Salesforce Marketing Cloud |
+    | `sig1` | HubSpot |
+
+    Any selector whose TXT record contains `v=DKIM1` is included in the output with its full key value.
+
+    ```json
+    "DKIM": [
+      {
+        "Selector": "google",
+        "Value": "v=DKIM1; k=rsa; p=MIIBIjANBgkq..."
+      }
+    ]
+    ```
+  </Accordion>
+
+  <Accordion title="BIMI — brand logo assertion">
+    BIMI (Brand Indicators for Message Identification) is published as a `TXT` record at `default._bimi.<domain>`. quien looks for a record starting with `v=BIMI1` and parses the `l=` (logo SVG URL) and `a=` (authority evidence / VMC URL) fields.
+
+    If a VMC URL is present, quien fetches the PEM bundle over HTTPS and validates the X.509 certificate chain.
+
+    <Note>
+      quien only fetches VMC certificates from public HTTPS endpoints. Redirects that downgrade to plain HTTP are refused, and connections to private, loopback, link-local, or CGNAT addresses are blocked.
+    </Note>
+  </Accordion>
+</AccordionGroup>
+
+## BIMI VMC certificate validation
+
+When a BIMI record includes an `a=` field pointing to a Verified Mark Certificate, quien downloads and validates the full certificate chain. The validation checks:
+
+- **Leaf certificate** subject and issuer common names
+- **Validity window** — `NotBefore` and `NotAfter` dates, expiry status, and days remaining
+- **Chain validity** — verified against BIMI-specific trust roots
+- **BIMI EKU** — whether the leaf certificate carries the `id-kp-BrandIndicatorforMessageIdentification` extended key usage OID (`1.3.6.1.5.5.7.3.31`)
+
+## JSON output
+
+```json
+{
+  "MX": [
+    { "Host": "aspmx.l.google.com", "Priority": 1 }
+  ],
+  "SPF": "v=spf1 include:_spf.google.com ~all",
+  "DMARC": "v=DMARC1; p=reject; rua=mailto:dmarc@example.com",
+  "DKIM": [
+    { "Selector": "google", "Value": "v=DKIM1; k=rsa; p=MIIBIjAN..." }
+  ],
+  "BIMI": {
+    "Raw": "v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/vmc.pem",
+    "LogoURL": "https://example.com/logo.svg",
+    "VMCURL": "https://example.com/vmc.pem",
+    "VMC": {
+      "Subject": "example.com",
+      "Issuer": "DigiCert Verified Mark RSA4096 SHA256 2021 CA1",
+      "NotBefore": "2024-01-01T00:00:00Z",
+      "NotAfter": "2025-01-01T00:00:00Z",
+      "IsExpired": false,
+      "DaysLeft": 180,
+      "ChainValid": true,
+      "HasBIMIEKU": true
+    }
+  }
+}
+```
+
+### Response fields
+
+<ResponseField name="MX" type="object[]">
+  Mail exchange records sorted by priority.
+
+  <Expandable title="MX properties">
+    <ResponseField name="Host" type="string">
+      Mail server hostname, trailing dot stripped.
+    </ResponseField>
+    <ResponseField name="Priority" type="number">
+      MX preference value. Lower numbers have higher priority.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="SPF" type="string">
+  Full `v=spf1` TXT record value. Absent when no SPF record is found.
+</ResponseField>
+
+<ResponseField name="DMARC" type="string">
+  Full `v=DMARC1` TXT record value from `_dmarc.<domain>`. Absent when no DMARC record is found.
+</ResponseField>
+
+<ResponseField name="DKIM" type="object[]">
+  DKIM records found across the probed selectors. Empty array when none are found.
+
+  <Expandable title="DKIM properties">
+    <ResponseField name="Selector" type="string">
+      The DKIM selector name.
+    </ResponseField>
+    <ResponseField name="Value" type="string">
+      Full TXT record value including the `v=DKIM1` tag and public key.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="BIMI" type="object">
+  BIMI record and optional VMC details. Omitted when no BIMI record exists at `default._bimi.<domain>`.
+
+  <Expandable title="BIMI properties">
+    <ResponseField name="Raw" type="string">
+      The raw `v=BIMI1` TXT record value.
+    </ResponseField>
+    <ResponseField name="LogoURL" type="string">
+      URL of the SVG brand logo (`l=` field).
+    </ResponseField>
+    <ResponseField name="VMCURL" type="string">
+      URL of the Verified Mark Certificate PEM bundle (`a=` field).
+    </ResponseField>
+    <ResponseField name="VMC" type="object">
+      VMC certificate validation results. Present only when `VMCURL` is set.
+
+      <Expandable title="VMC properties">
+        <ResponseField name="Subject" type="string">
+          Common name of the leaf certificate subject.
+        </ResponseField>
+        <ResponseField name="Issuer" type="string">
+          Common name of the certificate issuer.
+        </ResponseField>
+        <ResponseField name="NotBefore" type="string">
+          Certificate validity start date in RFC 3339 format.
+        </ResponseField>
+        <ResponseField name="NotAfter" type="string">
+          Certificate expiry date in RFC 3339 format.
+        </ResponseField>
+        <ResponseField name="IsExpired" type="boolean">
+          `true` when the current time is past `NotAfter`.
+        </ResponseField>
+        <ResponseField name="DaysLeft" type="number">
+          Days remaining until `NotAfter`. Negative when expired.
+        </ResponseField>
+        <ResponseField name="ChainValid" type="boolean">
+          `true` when the full certificate chain verifies against BIMI trust roots.
+        </ResponseField>
+        <ResponseField name="HasBIMIEKU" type="boolean">
+          `true` when the leaf certificate carries the BIMI extended key usage OID (`1.3.6.1.5.5.7.3.31`).
+        </ResponseField>
+        <ResponseField name="Error" type="string">
+          Error message if the VMC fetch or validation failed. Absent on success.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>

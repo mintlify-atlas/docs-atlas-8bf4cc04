@@ -1,97 +1,69 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "quien: WHOIS, DNS, mail, TLS, SEO in a single CLI tool"
+description: "quien is a CLI tool for domain and IP lookups with an interactive TUI, JSON output, and deep analysis of DNS, mail, TLS, HTTP, tech stack, and SEO."
 ---
 
-## Setting up
+quien is a terminal tool that goes far beyond traditional WHOIS. It combines RDAP and WHOIS lookups with DNS records, mail authentication auditing, SSL/TLS inspection, HTTP headers, tech stack detection, and SEO analysis — all in a single command. Run it interactively with a tabbed TUI, or pipe JSON output into scripts and automation.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install quien via Homebrew, apt, or Go on macOS, Linux, and Windows.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Look up your first domain or IP address in under a minute.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Command reference" icon="terminal" href="/commands/overview">
+    Explore every subcommand: dns, mail, tls, http, stack, seo, and all.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="JSON output" icon="brackets-curly" href="/configuration/json-output">
+    Use quien in scripts and automation with structured JSON output.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What quien does
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="WHOIS & RDAP" icon="magnifying-glass" href="/features/whois-rdap">
+    RDAP-first lookups with automatic WHOIS fallback and IANA referral for broad TLD coverage.
+  </Card>
+  <Card title="Mail authentication" icon="envelope" href="/features/mail-audit">
+    Audit MX, SPF, DMARC, DKIM, and BIMI records including VMC certificate chain validation.
+  </Card>
+  <Card title="SEO & Core Web Vitals" icon="chart-line" href="/features/seo-cwv">
+    On-page SEO signals, structured data, performance hints, and CrUX field data for LCP, INP, CLS.
+  </Card>
+  <Card title="IP, BGP & PeeringDB" icon="network-wired" href="/features/ip-bgp-peering">
+    IP lookups with ASN discovery, BGP prefix fallback, and PeeringDB network enrichment.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Quick example
 
-## Need inspiration?
+```bash
+# Interactive TUI for a domain
+quien example.com
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+# IP address lookup
+quien 8.8.8.8
+
+# JSON output for scripting
+quien --json example.com
+
+# Run all lookups and get JSON
+quien all example.com
+```
+
+<Steps>
+  <Step title="Install quien">
+    Install with Homebrew, apt, or `go install`. See [Installation](/installation) for all options.
+  </Step>
+  <Step title="Look up a domain">
+    Run `quien example.com` to open the interactive TUI with tabbed views for WHOIS, DNS, mail, TLS, HTTP, stack, and SEO.
+  </Step>
+  <Step title="Use JSON for scripting">
+    Run `quien --json example.com` or use subcommands like `quien dns example.com` for structured JSON output you can pipe into other tools.
+  </Step>
+  <Step title="Enable Core Web Vitals">
+    Set the `QUIEN_CRUX_API_KEY` environment variable to add real-user performance data (LCP, INP, CLS, FCP, TTFB) to the SEO tab.
+  </Step>
+</Steps>

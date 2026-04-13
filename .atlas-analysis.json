@@ -1,0 +1,79 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "quien",
+  "projectDescription": "A better WHOIS lookup tool with an interactive TUI offering tabbed views for domain registration, DNS, mail authentication, SSL/TLS, HTTP headers, tech stack detection, SEO analysis, and IP lookups.",
+  "theme": "aspen",
+  "primaryColor": "#06accc",
+  "lightColor": "#045c6c",
+  "darkColor": "#050505",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Command Reference",
+            "pages": [
+              "commands/overview",
+              "commands/dns",
+              "commands/mail",
+              "commands/tls",
+              "commands/http",
+              "commands/stack",
+              "commands/seo",
+              "commands/ip"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/whois-rdap",
+              "features/mail-audit",
+              "features/seo-cwv",
+              "features/ip-bgp-peering"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment",
+              "configuration/json-output",
+              "configuration/agent-skill"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Interactive TUI with tabbed views using Bubble Tea",
+    "RDAP-first domain lookups with WHOIS fallback",
+    "Mail authentication audit: MX, SPF, DMARC, DKIM, BIMI with VMC chain validation",
+    "SEO analysis: indexability, on-page signals, structured data, performance hints",
+    "Core Web Vitals field data via CrUX API (LCP, INP, CLS, FCP, TTFB)",
+    "Tech stack detection: CMS, WordPress plugins, JS/CSS frameworks, CDN, hosting",
+    "IP lookups with ASN discovery, BGP fallback, and PeeringDB enrichment",
+    "JSON subcommands for scripting and automation",
+    "Automatic retry with exponential backoff on all lookups"
+  ],
+  "publicApiSurface": [
+    "quien [domain|IP]",
+    "quien --json <domain|IP>",
+    "quien dns <domain>",
+    "quien mail <domain>",
+    "quien tls <domain>",
+    "quien http <domain>",
+    "quien stack <domain>",
+    "quien seo <domain>",
+    "quien all <domain|IP>",
+    "QUIEN_CRUX_API_KEY (environment variable)"
+  ]
+}

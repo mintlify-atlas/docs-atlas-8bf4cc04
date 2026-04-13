@@ -1,0 +1,61 @@
+---
+title: "Set QUIEN_CRUX_API_KEY to enable Core Web Vitals data"
+description: "Set environment variables to unlock optional features in quien, including Core Web Vitals field data from the Chrome UX Report API."
+---
+
+quien reads environment variables at runtime to enable optional features. Currently, one variable is supported: `QUIEN_CRUX_API_KEY`, which unlocks Core Web Vitals field data powered by the Google Chrome UX Report API.
+
+## QUIEN_CRUX_API_KEY
+
+Set `QUIEN_CRUX_API_KEY` to enable real-user performance data from the [Chrome UX Report (CrUX) API](https://developer.chrome.com/docs/crux). Without this key, the SEO tab and `quien seo` output still include all local checks — indexability, on-page signals, structured data, and performance hints — but Core Web Vitals field data is omitted.
+
+```bash
+export QUIEN_CRUX_API_KEY=your-api-key
+```
+
+### What it unlocks
+
+When the key is set, `quien seo` and the SEO tab in the interactive TUI show:
+
+- **LCP, INP, CLS, FCP, TTFB** — 75th-percentile (p75) values from real Chrome users
+- **Good / needs-improvement / poor ratings** — based on Google's published thresholds
+- **8–25 week trend sparkline** — historical p75 values for LCP, INP, and CLS
+
+<Note>
+  Not all domains have CrUX data. A site must have enough Chrome traffic to be included in the Chrome User Experience Report. If no data exists for a domain, quien silently skips the CWV section.
+</Note>
+
+### Getting a CrUX API key
+
+The Chrome UX Report API is free to use. Follow these steps to create a key:
+
+<Steps>
+  <Step title="Open Google Cloud Console">
+    Go to [console.cloud.google.com](https://console.cloud.google.com/) and sign in with your Google account.
+  </Step>
+  <Step title="Create or select a project">
+    Create a new project or select an existing one from the project dropdown at the top of the page.
+  </Step>
+  <Step title="Enable the Chrome UX Report API">
+    Go to **APIs & Services > Library**, search for **Chrome UX Report API**, and click **Enable**.
+  </Step>
+  <Step title="Create an API key">
+    Go to **APIs & Services > Credentials**, click **Create Credentials**, and select **API key**.
+  </Step>
+  <Step title="Restrict the key">
+    Click **Edit API key**. Under **API restrictions**, select **Restrict key** and choose **Chrome UX Report API** from the list. Save the key.
+  </Step>
+  <Step title="Set the environment variable">
+    Copy the key and export it in your shell:
+
+    ```bash
+    export QUIEN_CRUX_API_KEY=your-api-key
+    ```
+
+    To persist it across sessions, add the line to your shell config (`~/.zshrc`, `~/.bashrc`, or equivalent).
+  </Step>
+</Steps>
+
+<Tip>
+  To verify the key is active, run `quien seo example.com` on a high-traffic domain like `github.com`. If CWV data appears, the key is working.
+</Tip>

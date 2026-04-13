@@ -1,0 +1,64 @@
+---
+title: "quien commands: subcommands, flags, and JSON output"
+description: "A complete reference for all quien commands — from the interactive TUI and JSON output to DNS, mail, TLS, HTTP, stack, SEO, and IP lookups."
+---
+
+`quien` follows a simple structure: run it with a domain or IP address to open the interactive TUI, or use a subcommand to query a specific layer of information and get JSON output on stdout. Every subcommand accepts exactly one argument and normalizes it to lowercase with trailing dots stripped, so `quien dns Example.com.` and `quien dns example.com` behave identically.
+
+When stdout is not a terminal — for example, when piping output or running in CI — `quien` automatically falls back to plain text rendering instead of the TUI. Use `--json` to always get structured JSON regardless of the environment.
+
+## Commands at a glance
+
+| Command | Description |
+|---|---|
+| `quien [domain\|IP]` | Open the interactive tabbed TUI |
+| `quien --json <domain\|IP>` | JSON output for a domain or IP address |
+| `quien dns <domain>` | DNS record lookup (A, AAAA, CNAME, MX, NS, TXT, PTR, SOA, DNSSEC) |
+| `quien mail <domain>` | Mail config: MX, SPF, DMARC, DKIM, BIMI with VMC validation |
+| `quien tls <domain>` | TLS/SSL certificate inspection |
+| `quien http <domain>` | HTTP headers, status code, and redirect chain |
+| `quien stack <domain>` | Technology stack detection |
+| `quien seo <domain>` | SEO signals and Core Web Vitals analysis |
+| `quien all <domain\|IP>` | All lookups combined into a single JSON document |
+
+## Global flags
+
+```bash
+quien --version   # print version, commit, and build date
+quien --help      # show usage and available subcommands
+quien --json <domain|IP>   # output WHOIS/RDAP result as JSON
+```
+
+<Note>
+The `--json` flag applies only to the root command. Subcommands (`dns`, `mail`, `tls`, etc.) always output JSON regardless of this flag.
+</Note>
+
+## Non-interactive fallback
+
+When stdout is not a terminal, `quien <domain>` renders plain text instead of the TUI. If no argument is provided and stdout is not a terminal, the command exits with an error rather than opening the interactive prompt.
+
+## Command pages
+
+<CardGroup cols={2}>
+  <Card title="dns" icon="server" href="/commands/dns">
+    Look up A, AAAA, MX, NS, TXT, CNAME, PTR, SOA, and DNSSEC records.
+  </Card>
+  <Card title="mail" icon="envelope" href="/commands/mail">
+    Audit MX, SPF, DMARC, DKIM across common selectors, and BIMI with VMC validation.
+  </Card>
+  <Card title="tls" icon="lock" href="/commands/tls">
+    Inspect SSL/TLS certificates: subject, issuer, SANs, expiry, and key usage.
+  </Card>
+  <Card title="http" icon="globe" href="/commands/http">
+    Fetch HTTP response headers, status codes, redirect chain, and TLS details.
+  </Card>
+  <Card title="stack" icon="layer-group" href="/commands/stack">
+    Detect CMS, plugins, CDN, hosting, JS libs, CSS libs, and external services.
+  </Card>
+  <Card title="seo" icon="chart-line" href="/commands/seo">
+    Analyze indexability, on-page signals, social tags, performance hints, and Core Web Vitals.
+  </Card>
+  <Card title="ip" icon="network-wired" href="/commands/ip">
+    Look up IP network info, ASN, BGP prefix, and PeeringDB data.
+  </Card>
+</CardGroup>

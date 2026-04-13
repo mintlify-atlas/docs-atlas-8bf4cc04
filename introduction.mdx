@@ -1,0 +1,74 @@
+---
+title: "quien: interactive WHOIS, DNS, and domain analysis"
+description: "quien runs RDAP and WHOIS in parallel for domain and IP lookups, with tabbed TUI views covering DNS, mail auth, TLS, HTTP headers, tech stack, and SEO."
+---
+
+quien replaces the traditional `whois` command with a richer CLI. It runs RDAP and WHOIS in parallel, then surfaces DNS records, mail authentication (SPF, DMARC, DKIM, BIMI), SSL/TLS certificates, HTTP headers, tech stack signatures, and SEO signals — each available as a tab in the interactive TUI or as structured JSON for scripting.
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install quien via Homebrew, apt, or Go on macOS, Linux, and Windows.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Look up your first domain or IP address in under a minute.
+  </Card>
+  <Card title="Command reference" icon="terminal" href="/commands/overview">
+    Explore every subcommand: dns, mail, tls, http, stack, seo, and all.
+  </Card>
+  <Card title="Features" icon="stars" href="/features/whois-rdap">
+    Deep dives into RDAP, mail auditing, Core Web Vitals, and IP enrichment.
+  </Card>
+</CardGroup>
+
+## Key features
+
+quien covers everything you need to understand a domain or IP address. Each feature area maps to a tab in the interactive TUI and a dedicated subcommand for JSON output.
+
+<CardGroup cols={2}>
+  <Card title="WHOIS & RDAP" icon="magnifying-glass" href="/features/whois-rdap">
+    RDAP-first lookups with automatic WHOIS fallback and IANA referral for broad TLD coverage.
+  </Card>
+  <Card title="DNS records" icon="server" href="/commands/dns">
+    Full DNS record set including A, AAAA, CNAME, MX, NS, TXT, PTR, SOA, and DNSSEC status.
+  </Card>
+  <Card title="Mail authentication" icon="envelope" href="/features/mail-audit">
+    Audit MX, SPF, DMARC, DKIM, and BIMI records including VMC certificate chain validation.
+  </Card>
+  <Card title="TLS inspection" icon="lock" href="/commands/tls">
+    SSL/TLS certificate details including expiry, issuer, SANs, and cipher negotiation.
+  </Card>
+  <Card title="HTTP analysis" icon="globe" href="/commands/http">
+    HTTP response headers, redirects, server information, and security header checks.
+  </Card>
+  <Card title="Tech stack detection" icon="layer-group" href="/commands/stack">
+    Detect CMS, JS frameworks, CSS libraries, WordPress plugins, and external services from HTML.
+  </Card>
+  <Card title="SEO & Core Web Vitals" icon="chart-line" href="/features/seo-cwv">
+    On-page SEO signals, structured data, performance hints, and CrUX field data for LCP, INP, CLS.
+  </Card>
+  <Card title="IP, BGP & PeeringDB" icon="network-wired" href="/features/ip-bgp-peering">
+    IP lookups with ASN discovery, BGP prefix fallback, and PeeringDB network enrichment.
+  </Card>
+</CardGroup>
+
+## Interactive TUI and JSON output
+
+When you run `quien example.com` in a terminal, it opens an interactive TUI with tabbed views for each analysis area. Use your keyboard to navigate between tabs and scroll through results. Press `q` to quit.
+
+For scripting and automation, pass `--json` to get structured output instead of the TUI:
+
+```bash
+quien --json example.com
+```
+
+Subcommands like `quien dns`, `quien mail`, and `quien all` always output JSON, making it easy to pipe results into `jq` or other tools.
+
+## Agent skill
+
+quien ships with an [agent skill](https://skills.sh/) so AI coding agents can use it for domain and IP lookups automatically. Install it with:
+
+```bash
+npx skills add retlehs/quien
+```
+
+Once installed, agents invoke `quien` instead of `whois`, `dig`, or `curl` when you ask about a domain's ownership, DNS records, mail configuration, SSL certificate, HTTP headers, tech stack, or IP address.

@@ -1,0 +1,135 @@
+---
+title: 'How quien does RDAP-first lookups with WHOIS fallback'
+description: 'quien queries RDAP and WHOIS in parallel, preferring structured RDAP data while using WHOIS to fill gaps and cover TLDs without RDAP support.'
+---
+
+RDAP (Registration Data Access Protocol) is the modern successor to WHOIS. It returns structured JSON instead of free-form text, making it far easier to extract registrar names, dates, nameservers, and contact information reliably across registries. quien defaults to RDAP but keeps WHOIS in the loop: some registries omit contact records from their RDAP responses (PIR's `.org` service, for example, returns no registrant entity), and WHOIS often fills those gaps. When a TLD has no RDAP server at all, quien falls back to a pure WHOIS lookup.
+
+## Lookup flow
+
+<Steps>
+  <Step title="Extract the registrable domain">
+    quien normalises the input to its registrable domain (e.g. `sub.example.co.uk` → `example.co.uk`) before issuing any queries.
+  </Step>
+  <Step title="Run RDAP and WHOIS in parallel">
+    Both protocols are queried concurrently using goroutines so neither adds latency to the other. RDAP failure is non-fatal — it just means WHOIS takes over.
+  </Step>
+  <Step title="Merge the results">
+    When RDAP succeeds, it becomes the canonical source. quien then merges WHOIS-parsed data into any fields RDAP left empty: registrar, status, nameservers, dates, and contacts. RDAP values always win where both sources have data.
+  </Step>
+  <Step title="Fall back to WHOIS-only when needed">
+    If RDAP returns no result for the TLD, quien uses the WHOIS response exclusively. TLD-specific normalization (e.g. bracketed labels from JPRS for `.jp`) is applied before parsing.
+  </Step>
+</Steps>
+
+## IANA bootstrap for automatic server discovery
+
+quien discovers RDAP servers automatically using the [IANA RDAP bootstrap registry](https://data.iana.org/rdap/dns.json). On the first lookup, it fetches the registry's `dns.json` file and caches a TLD-to-URL map in memory for the lifetime of the process. Subsequent lookups hit the cache with no additional network round-trip.
+
+The same bootstrap mechanism applies to IP lookups, using IANA's `ipv4.json` and `ipv6.json` files to route queries to the correct regional internet registry (ARIN, RIPE, APNIC, etc.).
+
+<Note>
+  WHOIS server discovery uses a separate referral mechanism: quien queries IANA's WHOIS server first, extracts the `refer:` field, and follows the referral to the authoritative registry server.
+</Note>
+
+## Automatic retry with exponential backoff
+
+All network lookups — both RDAP and WHOIS — are wrapped with automatic retry logic. quien retries up to **3 attempts**, starting with a **1-second base delay** that doubles on each subsequent attempt (1 s → 2 s). If all attempts fail, the last error is returned.
+
+```
+Attempt 1  → immediate
+Attempt 2  → wait 1 s
+Attempt 3  → wait 2 s
+```
+
+## JSON output
+
+Run `quien --json example.com` to get structured output instead of the interactive TUI.
+
+```bash
+quien --json example.com
+```
+
+```json
+{
+  "domain_name": "example.com",
+  "registrar": "RESERVED-Internet Assigned Numbers Authority",
+  "status": ["client delete prohibited", "client transfer prohibited"],
+  "created_date": "1995-08-14T04:00:00Z",
+  "updated_date": "2024-08-14T07:01:34Z",
+  "expiry_date": "2025-08-13T04:00:00Z",
+  "nameservers": ["a.iana-servers.net", "b.iana-servers.net"],
+  "dnssec": true,
+  "contacts": [
+    {
+      "role": "registrant",
+      "name": "IANA",
+      "organization": "Internet Assigned Numbers Authority",
+      "email": "res-dom@iana.org"
+    }
+  ]
+}
+```
+
+### Response fields
+
+<ResponseField name="domain_name" type="string" required>
+  The registrable domain name in lowercase LDH (letters, digits, hyphens) form.
+</ResponseField>
+
+<ResponseField name="registrar" type="string">
+  The registrar of record as reported by RDAP or parsed from WHOIS.
+</ResponseField>
+
+<ResponseField name="status" type="string[]">
+  One or more EPP status codes, e.g. `clientTransferProhibited`. URL suffixes appended by some registries are stripped.
+</ResponseField>
+
+<ResponseField name="created_date" type="string">
+  Registration date in RFC 3339 format.
+</ResponseField>
+
+<ResponseField name="updated_date" type="string">
+  Date of last registry update in RFC 3339 format.
+</ResponseField>
+
+<ResponseField name="expiry_date" type="string">
+  Expiration date in RFC 3339 format.
+</ResponseField>
+
+<ResponseField name="nameservers" type="string[]">
+  Delegated nameservers in lowercase LDH form.
+</ResponseField>
+
+<ResponseField name="dnssec" type="boolean">
+  `true` when the delegation is DNSSEC-signed.
+</ResponseField>
+
+<ResponseField name="contacts" type="object[]">
+  Contact records sourced from RDAP vCard or parsed WHOIS fields.
+
+  <Expandable title="contact properties">
+    <ResponseField name="role" type="string">
+      One of `registrant`, `administrative`, or `technical`.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Full name of the contact.
+    </ResponseField>
+    <ResponseField name="organization" type="string">
+      Organization name.
+    </ResponseField>
+    <ResponseField name="email" type="string">
+      Email address.
+    </ResponseField>
+    <ResponseField name="phone" type="string">
+      Phone number.
+    </ResponseField>
+    <ResponseField name="address" type="string">
+      Street address.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## TLD coverage
+
+quien covers any TLD that has either an RDAP server listed in the IANA bootstrap registry or a WHOIS server resolvable via IANA referral. This includes all gTLDs (`.com`, `.net`, `.org`, `.io`, and hundreds of new gTLDs) as well as a broad set of ccTLDs. TLD-specific query format overrides handle registries with non-standard WHOIS wire formats.

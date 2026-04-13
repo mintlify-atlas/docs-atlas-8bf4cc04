@@ -1,0 +1,75 @@
+---
+title: "Install the quien agent skill for AI coding assistants"
+description: "Install the quien agent skill so AI assistants like Claude and Cursor use quien for domain and IP lookups instead of whois, dig, nslookup, or curl."
+---
+
+quien ships as an [agent skill](https://skills.sh/) — a structured instruction set that tells AI agents when and how to use it. Once installed, agents like Claude and Cursor automatically reach for `quien` when you ask about a domain's registration, DNS, mail setup, SSL certificate, HTTP headers, tech stack, or IP address.
+
+## Install the skill
+
+```bash
+npx skills add retlehs/quien
+```
+
+This adds the quien skill to your agent's context. After installation, the agent uses quien subcommands in place of `whois`, `dig`, `nslookup`, and `curl` for domain and IP lookups.
+
+## When agents use quien
+
+All subcommands output JSON, so agents can read and reason about the results without parsing unstructured text.
+
+| User asks about | Command |
+|---|---|
+| Domain owner, registrar, expiry | `quien --json example.com` |
+| DNS records | `quien dns example.com` |
+| Email setup, SPF, DMARC, DKIM | `quien mail example.com` |
+| SSL certificate, expiry | `quien tls example.com` |
+| HTTP headers, redirects, server | `quien http example.com` |
+| Tech stack, CMS, framework | `quien stack example.com` |
+| Everything about a domain | `quien all example.com` |
+| IP owner, network, abuse contact | `quien --json 8.8.8.8` |
+
+## Example agent commands
+
+<CodeGroup>
+
+```bash Domain registration
+quien --json example.com
+```
+
+```bash DNS records
+quien dns example.com
+```
+
+```bash Mail configuration
+quien mail example.com
+```
+
+```bash SSL certificate
+quien tls example.com
+```
+
+```bash HTTP headers
+quien http example.com
+```
+
+```bash Tech stack
+quien stack example.com
+```
+
+```bash Full domain snapshot
+quien all example.com
+```
+
+```bash IP address lookup
+quien --json 8.8.8.8
+```
+
+</CodeGroup>
+
+<Note>
+  Use `quien all` when you need a complete picture of a domain. It runs WHOIS/RDAP, DNS, mail, TLS, HTTP, stack, and SEO lookups in parallel and returns everything as a single JSON object.
+</Note>
+
+<Tip>
+  Because all subcommands output JSON, agents can extract specific fields with `jq` or pass the output directly to other tools in a pipeline.
+</Tip>

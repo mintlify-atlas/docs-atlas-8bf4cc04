@@ -1,80 +1,126 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with quien: first domain and IP lookups"
+description: "Install quien and run your first domain and IP lookups. Learn the interactive TUI, JSON output mode, and subcommands for DNS, mail, and more."
 ---
 
-## Get started in three steps
+quien is ready to use as soon as you install it. This guide walks you through your first domain lookup, an IP address lookup, JSON output for scripting, and the subcommands that give you targeted results for specific analysis areas.
 
-Get your documentation site running locally and make your first customization.
+<Tip>
+  Want to try quien before installing? Run `ssh quien.sh` to open an interactive session over SSH — no local setup required.
+</Tip>
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Install quien">
+    Install quien using your preferred method. Homebrew is the easiest option on macOS and Linux:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    brew tap retlehs/tap
+    brew install retlehs/tap/quien
+    ```
 
-### Step 2: Deploy your changes
+    For Ubuntu/Debian, or to install via Go, see the [installation page](/installation) for all options.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    Verify the installation:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```bash
+    quien --version
+    ```
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Look up a domain">
+    Pass any domain name to `quien` to open the interactive TUI:
 
-### Step 3: Go live
+    ```bash
+    quien example.com
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    The TUI opens in full-screen mode with tabbed views. Each tab shows a different analysis area — WHOIS/RDAP, DNS records, mail authentication, TLS certificate, HTTP headers, tech stack, and SEO. Use the arrow keys or tab number to switch between views, scroll with your mouse or keyboard, and press `q` to quit.
+
+    If you run `quien` with no arguments in a terminal, it shows an interactive prompt where you can type a domain or IP address.
+  </Step>
+
+  <Step title="Look up an IP address">
+    Pass an IP address instead of a domain to get IP-specific information:
+
+    ```bash
+    quien 8.8.8.8
+    ```
+
+    The TUI shows RDAP registration data, reverse DNS, network and ASN information, abuse contacts, BGP origin prefix, and PeeringDB enrichment for the ASN. This works for both IPv4 and IPv6 addresses.
+  </Step>
+
+  <Step title="Get JSON output">
+    Add `--json` to get structured JSON instead of the TUI. This works for both domains and IP addresses:
+
+    ```bash
+    quien --json example.com
+    quien --json 8.8.8.8
+    ```
+
+    JSON output includes all the same data as the TUI. Pipe it into `jq` to extract specific fields:
+
+    ```bash
+    quien --json example.com | jq '.expiry_date'
+    ```
+  </Step>
+
+  <Step title="Use subcommands for targeted lookups">
+    Subcommands return JSON for a specific analysis area. This is useful when you only need one type of data and want faster results:
+
+    ```bash
+    # DNS records (A, AAAA, MX, NS, TXT, and more)
+    quien dns example.com
+
+    # Mail authentication (MX, SPF, DMARC, DKIM, BIMI)
+    quien mail example.com
+
+    # SSL/TLS certificate details
+    quien tls example.com
+
+    # HTTP headers and redirect chain
+    quien http example.com
+
+    # Tech stack detection
+    quien stack example.com
+
+    # SEO analysis
+    quien seo example.com
+
+    # All of the above in one response
+    quien all example.com
+    ```
+
+    See the [command reference](/commands/overview) for the full list of subcommands and their output schemas.
+  </Step>
+</Steps>
+
+## Enable Core Web Vitals
+
+The SEO tab includes local checks out of the box. To add real-user performance data — LCP, INP, CLS, FCP, and TTFB p75 values from Chrome — set a CrUX API key:
+
+```bash
+export QUIEN_CRUX_API_KEY=your-api-key
+```
+
+With the key set, the SEO tab shows field data ratings (good / needs improvement / poor) and an 8–25 week trend sparkline for each metric.
+
+<Tip>
+  The CrUX API is free. Get a key from the [Google Cloud Console](https://console.cloud.google.com/) by enabling the Chrome UX Report API and creating an API key under **APIs & Services > Credentials**.
+</Tip>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Command reference" icon="terminal" href="/commands/overview">
+    Full documentation for every subcommand and its JSON output schema.
+  </Card>
+  <Card title="JSON output" icon="brackets-curly" href="/configuration/json-output">
+    Using quien in scripts, CI pipelines, and automation workflows.
+  </Card>
+  <Card title="Features" icon="stars" href="/features/whois-rdap">
+    Deep dives into RDAP lookups, mail auditing, SEO analysis, and IP enrichment.
+  </Card>
+  <Card title="Agent skill" icon="robot" href="/configuration/agent-skill">
+    Install the quien agent skill so AI coding agents use it for domain lookups.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
